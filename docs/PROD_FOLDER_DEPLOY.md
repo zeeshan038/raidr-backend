@@ -72,7 +72,9 @@ Dev overlay is only for **`~/raidr-backend`**.
 
 ## `.env` database (must match what exists in Postgres)
 
-**`DATABASE_URL` is read from `.env` only** (compose does not override it). Use a **different `.env` per folder**:
+**`DATABASE_URL` for the API is set in `docker-compose.yml`** (`raidr_prod`). Keep `.env` aligned for local/scripts; recreate API after any change.
+
+Use a **different database name per folder**:
 
 | Folder | `DATABASE_URL` (Docker) |
 |--------|-------------------------|
