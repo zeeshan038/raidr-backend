@@ -41,7 +41,10 @@ import {
   gameplayFromConfig,
   userVisibleZoneFilter,
 } from "../utils/singlePlayerConfig.js";
-import { DAILY_DROP_COLLECT_RADIUS_METERS } from "../utils/dailyDropCollect.js";
+import {
+  DAILY_DROP_COLLECT_RADIUS_METERS,
+  formatDailyDropForClient,
+} from "../utils/dailyDropCollect.js";
 import { parseJsonIntArray } from "../utils/configJson.js";
 import {
   countOwnedZones,
@@ -1006,10 +1009,9 @@ export const getDailyDrop = async (req, res) => {
     if (dailyDrop) {
       return res.status(200).json({
         status: true,
-        data: {
-          ...dailyDrop,
+        data: formatDailyDropForClient(dailyDrop, {
           collectRadiusMeters: DAILY_DROP_COLLECT_RADIUS_METERS,
-        },
+        }),
       });
     }
 
@@ -1046,11 +1048,10 @@ export const getDailyDrop = async (req, res) => {
 
     res.status(201).json({
       status: true,
-      msg: "New daily drop spawned",
-      data: {
-        ...dailyDrop,
+      msg: isRare ? "New rare drop spawned" : "New daily drop spawned",
+      data: formatDailyDropForClient(dailyDrop, {
         collectRadiusMeters: DAILY_DROP_COLLECT_RADIUS_METERS,
-      },
+      }),
     });
   } catch (error) {
     res.status(500).json({ status: false, msg: error.message });
@@ -1480,17 +1481,11 @@ export const getSinglePlayerDashboard = async (req, res) => {
 
     let processedDailyDrop = null;
     if (dailyDrop) {
-      processedDailyDrop = {
-        type: dailyDrop.isRare ? "DAILY_DROP_RARE" : "DAILY_DROP",
-        id: dailyDrop.id,
-        latitude: dailyDrop.latitude,
-        longitude: dailyDrop.longitude,
-        isCollected: dailyDrop.isCollected,
-        rewardType: dailyDrop.rewardType,
+      processedDailyDrop = formatDailyDropForClient(dailyDrop, {
         distanceMeters: Math.round(dropDistance),
         collectRadiusMeters: DAILY_DROP_COLLECT_RADIUS_METERS,
         isNewlySpawned: isNewDrop,
-      };
+      });
 
 
     }

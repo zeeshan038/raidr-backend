@@ -36,6 +36,8 @@ export const CreateAvatar = async (req, res) => {
                price: paylaod.price,
                isFeatured: paylaod.isFeatured,
                isNew: paylaod.isNew,
+               isStoreActive:
+                   paylaod.isStoreActive !== undefined ? paylaod.isStoreActive : true,
                spCaptureTimeSec: paylaod.spCaptureTimeSec,
                spShieldDurationMin: paylaod.spShieldDurationMin,
            }
@@ -169,10 +171,32 @@ export const updateStoreItem = async (req, res) => {
             return res.status(404).json({ status: false, msg: "Store item not found" });
         }
 
+        const requestedType =
+            payload.itemType !== undefined ? String(payload.itemType).toUpperCase() : existing.itemType;
+
+        if (requestedType !== existing.itemType) {
+            if (requestedType === "GUARD" && existing.itemType === "AVATAR") {
+                const [ownedCount, equippedCount] = await Promise.all([
+                    prisma.userOwnedAvatar.count({ where: { storeId: id } }),
+                    prisma.user.count({ where: { selectedAvatarId: id } }),
+                ]);
+                if (ownedCount > 0 || equippedCount > 0) {
+                    return res.status(409).json({
+                        status: false,
+                        msg:
+                            "Cannot reclassify to GUARD while users own or equip this item as an avatar. Remove ownership first.",
+                        ownedCount,
+                        equippedCount,
+                    });
+                }
+            }
+        }
+
         const updatedAvatar = await prisma.store.update({
             where: { id },
             data: {
                 name: payload.name !== undefined ? payload.name : existing.name,
+                itemType: requestedType,
                 frontUrl: payload.frontUrl !== undefined ? payload.frontUrl : existing.frontUrl,
                 backUrl: payload.backUrl !== undefined ? payload.backUrl : existing.backUrl,
                 price: payload.price !== undefined ? payload.price : existing.price,
@@ -209,7 +233,7 @@ export const deleteStoreItem = async (req, res) => {
     try {
         const existing = await prisma.store.findUnique({ where: { id } });
         if (!existing) {
-            return res.status(404).json({ status: false, msg: "Avatar not found" });
+            return res.status(404).json({ status: false, msg: "Store item not found" });
         }
 
         await prisma.store.delete({
@@ -218,7 +242,7 @@ export const deleteStoreItem = async (req, res) => {
 
         return res.status(200).json({
             status: true,
-            msg: "Avatar deleted successfully"
+            msg: "Store item deleted successfully"
         });
     } catch (error) {
         res.status(500).json({

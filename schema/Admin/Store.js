@@ -59,6 +59,7 @@ export const UpdateAvatarSchema = (payload) => {
         spShieldDurationMin: Joi.number().optional(),
         guardsPerPurchase: Joi.number().integer().min(1).optional(),
         isStoreActive: Joi.boolean().optional(),
+        itemType: Joi.string().valid("AVATAR", "GUARD").optional(),
     }).unknown(true);
 
     return schema.validate(payload);
