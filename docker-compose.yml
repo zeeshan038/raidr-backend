@@ -13,8 +13,9 @@ services:
     env_file:
       - .env
     environment:
-      # .env often has localhost — inside Docker use service names. DATABASE_URL comes from .env only.
+      # Override .env so prod (this compose file) never accidentally uses raidr_db like dev.
       - REDIS_URL=redis://redis:6379
+      - DATABASE_URL=postgresql://raidr_user:raidr_password@postgres:5432/raidr_prod?schema=public
     depends_on:
       postgres:
         condition: service_healthy
