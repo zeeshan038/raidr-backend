@@ -14,6 +14,11 @@ echo "==> Applying idempotent schema SQL..."
 npx prisma db execute --file scripts/apply-single-player-schema.sql --schema prisma/schema.prisma || true
 npx prisma db execute --file scripts/fix-profile-preferences-schema.sql --schema prisma/schema.prisma || true
 
+echo "==> Clearing failed migration flags (P3009)..."
+for _ in 1 2 3; do
+  npx prisma migrate resolve --rolled-back 20261010120000_single_player_phase2_ownership 2>/dev/null || true
+done
+
 echo "==> Baselining migration history..."
 for name in \
   0_init \
@@ -29,7 +34,17 @@ for name in \
   20261015010000_drop_brand_month_milestones \
   20261015020000_brand_month_milestones_compat \
   20261015183000_user_profile_preferences \
-  20261102140000_referral_invite_module
+  20261102120000_xp_coin_economy_config \
+  20261102140000_referral_invite_module \
+  20261103180000_normal_zone_passive_ledger \
+  20261105200000_store_sp_avatar_timing \
+  20261113120000_live_event_silent_drop \
+  20261114123000_live_event_coin_reward \
+  20261114130000_live_event_optional_merchant \
+  20261114140000_live_event_silent_coupon \
+  20261123180000_coin_rush_winner_lock_answer_locales \
+  20261123220000_nfc_visit_tags \
+  20261124010000_nfc_receipt_phase2
 do
   npx prisma migrate resolve --applied "$name" 2>/dev/null || true
 done
