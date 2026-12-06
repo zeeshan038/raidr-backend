@@ -46,8 +46,18 @@ run_sql scripts/fix-user-model-columns.sql
 run_sql scripts/fix-profile-preferences-schema.sql
 run_sql scripts/apply-single-player-schema.sql
 
-echo "==> prisma migrate deploy on raidr_prod"
-docker exec -e DATABASE_URL="$PROD_DB_URL" "$API_CONTAINER" npx prisma migrate deploy
+echo "==> Clear failed migration flags (P3009), then migrate deploy"
+for _ in 1 2 3; do
+  docker exec -e DATABASE_URL="$PROD_DB_URL" "$API_CONTAINER" \
+    npx prisma migrate resolve --rolled-back 20261010120000_single_player_phase2_ownership \
+    2>/dev/null || true
+done
+
+if ! docker exec -e DATABASE_URL="$PROD_DB_URL" "$API_CONTAINER" npx prisma migrate deploy; then
+  echo "==> migrate deploy failed — baseline + retry (legacy raidr_prod)"
+  docker exec -e DATABASE_URL="$PROD_DB_URL" "$API_CONTAINER" sh scripts/emergency-prod-db-fix.sh
+  docker exec -e DATABASE_URL="$PROD_DB_URL" "$API_CONTAINER" npx prisma migrate deploy
+fi
 
 echo "==> Verify"
 docker exec "$PG_CONTAINER" psql -U raidr_user -d raidr_prod -c \
