@@ -14,8 +14,8 @@ try {
     swaggerData.paths['/admin/store/create'] = {
         post: {
             tags: ["Admin Store"],
-            summary: "Create Avatar",
-            description: "Create a new Avatar for the store",
+            summary: "Create avatar store item",
+            description: "Create an AVATAR row. Price is RAIDR Coins. Use POST /admin/store/create-guard for GUARD SKUs.",
             security: [{ bearerAuth: [] }],
             requestBody: {
                 required: true,
@@ -27,11 +27,12 @@ try {
                                 name: { type: "string", example: "Cyber Ninja" },
                                 frontUrl: { type: "string", example: "https://example.com/front.png" },
                                 backUrl: { type: "string", example: "https://example.com/back.png" },
-                                price: { type: "number", example: 15 },
+                                price: { type: "integer", example: 50, description: "RAIDR Coin price (not USD)" },
                                 isFeatured: { type: "boolean", example: false },
                                 isNew: { type: "boolean", example: true },
-                                spCaptureTimeSec: { type: "number", example: 30 },
-                                spShieldDurationMin: { type: "number", example: 60 }
+                                isStoreActive: { type: "boolean", example: true },
+                                spCaptureTimeSec: { type: "integer", example: 30 },
+                                spShieldDurationMin: { type: "integer", example: 60 }
                             },
                             required: ["name", "frontUrl", "backUrl", "price"]
                         }
@@ -39,7 +40,7 @@ try {
                 }
             },
             responses: {
-                "200": { description: "Avatar created successfully" },
+                "200": { description: "Avatar created successfully (itemType AVATAR)" },
                 "400": { description: "Validation error" },
                 "500": { description: "Server error" }
             }
@@ -49,11 +50,12 @@ try {
     swaggerData.paths['/admin/store/get-all'] = {
         get: {
             tags: ["Admin Store"],
-            summary: "Get All Store Items",
-            description: "Fetch paginated store items with optional search",
+            summary: "Get all store items (admin)",
+            description: "Paginated AVATAR and GUARD catalog; optional itemType filter",
             security: [{ bearerAuth: [] }],
             parameters: [
-                { in: "query", name: "search", schema: { type: "string" }, description: "Search by avatar name" },
+                { in: "query", name: "search", schema: { type: "string" }, description: "Search by item name" },
+                { in: "query", name: "itemType", schema: { type: "string", enum: ["AVATAR", "GUARD"] } },
                 { in: "query", name: "page", schema: { type: "integer", default: 1 }, description: "Page number" },
                 { in: "query", name: "limit", schema: { type: "integer", default: 10 }, description: "Items per page" }
             ],
@@ -67,11 +69,11 @@ try {
     swaggerData.paths['/admin/store/update/{id}'] = {
         put: {
             tags: ["Admin Store"],
-            summary: "Update Store Item",
-            description: "Update an existing avatar",
+            summary: "Update store item",
+            description: "Update AVATAR or GUARD; itemType reclassify may return 409 if users own/equip avatar SKU",
             security: [{ bearerAuth: [] }],
             parameters: [
-                { in: "path", name: "id", required: true, schema: { type: "string" }, description: "Avatar ID" }
+                { in: "path", name: "id", required: true, schema: { type: "string", format: "uuid" }, description: "Store item ID" }
             ],
             requestBody: {
                 required: true,
@@ -81,22 +83,26 @@ try {
                             type: "object",
                             properties: {
                                 name: { type: "string" },
+                                itemType: { type: "string", enum: ["AVATAR", "GUARD"] },
                                 frontUrl: { type: "string" },
                                 backUrl: { type: "string" },
-                                price: { type: "number" },
+                                price: { type: "integer", description: "RAIDR Coins" },
                                 isFeatured: { type: "boolean" },
                                 isNew: { type: "boolean" },
-                                spCaptureTimeSec: { type: "number" },
-                                spShieldDurationMin: { type: "number" }
+                                isStoreActive: { type: "boolean" },
+                                guardsPerPurchase: { type: "integer", minimum: 1 },
+                                spCaptureTimeSec: { type: "integer" },
+                                spShieldDurationMin: { type: "integer" }
                             }
                         }
                     }
                 }
             },
             responses: {
-                "200": { description: "Avatar updated successfully" },
+                "200": { description: "Store item updated successfully" },
                 "400": { description: "Validation error" },
-                "404": { description: "Avatar not found" },
+                "404": { description: "Store item not found" },
+                "409": { description: "Cannot reclassify to GUARD while users own or equip item" },
                 "500": { description: "Server error" }
             }
         }
@@ -105,15 +111,15 @@ try {
     swaggerData.paths['/admin/store/delete/{id}'] = {
         delete: {
             tags: ["Admin Store"],
-            summary: "Delete Store Item",
-            description: "Delete an existing avatar",
+            summary: "Delete store item",
+            description: "Delete AVATAR or GUARD Store row",
             security: [{ bearerAuth: [] }],
             parameters: [
-                { in: "path", name: "id", required: true, schema: { type: "string" }, description: "Avatar ID" }
+                { in: "path", name: "id", required: true, schema: { type: "string", format: "uuid" }, description: "Store item ID" }
             ],
             responses: {
-                "200": { description: "Avatar deleted successfully" },
-                "404": { description: "Avatar not found" },
+                "200": { description: "Store item deleted successfully" },
+                "404": { description: "Store item not found" },
                 "500": { description: "Server error" }
             }
         }

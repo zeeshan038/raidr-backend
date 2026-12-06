@@ -2461,10 +2461,24 @@
             "nullable": true
           },
           "price": {
-            "type": "integer"
+            "type": "integer",
+            "description": "Price in RAIDR Coins (deducted from User.raidrCoins on purchase; not USD)"
           },
           "guardsPerPurchase": {
-            "type": "integer"
+            "type": "integer",
+            "description": "GUARD items only: inventory added per purchase unit"
+          },
+          "isStoreActive": {
+            "type": "boolean",
+            "description": "When false, item is hidden from GET /store/all-items"
+          },
+          "spCaptureTimeSec": {
+            "type": "integer",
+            "description": "AVATAR items: informational for client; server capture timer uses game config"
+          },
+          "spShieldDurationMin": {
+            "type": "integer",
+            "description": "AVATAR items: shield duration after zone capture when equipped"
           },
           "isNew": {
             "type": "boolean"
@@ -2473,7 +2487,8 @@
             "type": "boolean"
           },
           "isOwned": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "Always false for GUARD (consumable); true when user owns AVATAR SKU"
           }
         }
       },
@@ -10620,8 +10635,8 @@
         "tags": [
           "Admin Store"
         ],
-        "summary": "Create Avatar",
-        "description": "Create a new Avatar for the store",
+        "summary": "Create avatar store item",
+        "description": "Create an AVATAR row in the Store catalog. Price is in RAIDR Coins. For guard products use POST /admin/store/create-guard.",
         "security": [
           {
             "bearerAuth": []
@@ -10647,8 +10662,9 @@
                     "example": "https://example.com/back.png"
                   },
                   "price": {
-                    "type": "number",
-                    "example": 15
+                    "type": "integer",
+                    "example": 50,
+                    "description": "RAIDR Coin price (not USD)"
                   },
                   "isFeatured": {
                     "type": "boolean",
@@ -10658,12 +10674,17 @@
                     "type": "boolean",
                     "example": true
                   },
+                  "isStoreActive": {
+                    "type": "boolean",
+                    "example": true,
+                    "description": "When false, hidden from mobile store listing"
+                  },
                   "spCaptureTimeSec": {
-                    "type": "number",
+                    "type": "integer",
                     "example": 30
                   },
                   "spShieldDurationMin": {
-                    "type": "number",
+                    "type": "integer",
                     "example": 60
                   }
                 },
@@ -10679,7 +10700,7 @@
         },
         "responses": {
           "200": {
-            "description": "Avatar created successfully"
+            "description": "Avatar created successfully (itemType AVATAR)"
           },
           "400": {
             "description": "Validation error"
@@ -10695,8 +10716,8 @@
         "tags": [
           "Admin Store"
         ],
-        "summary": "Create Guard store product",
-        "description": "Create a Guard product for the RAIDR Store (Single Player). Users buy via POST /store/purchase.",
+        "summary": "Create guard store product",
+        "description": "Create a GUARD SKU for the in-app store. Price is RAIDR Coins per purchase unit; guardsPerPurchase adds to User.spGuardInventory via POST /store/purchase.",
         "security": [
           {
             "bearerAuth": []
@@ -10723,11 +10744,13 @@
                   },
                   "price": {
                     "type": "integer",
-                    "example": 100
+                    "example": 100,
+                    "description": "RAIDR Coin price per quantity (not USD)"
                   },
                   "guardsPerPurchase": {
                     "type": "integer",
-                    "example": 1
+                    "example": 1,
+                    "description": "Guards added to spGuardInventory per purchase quantity"
                   },
                   "isFeatured": {
                     "type": "boolean",
@@ -11699,8 +11722,8 @@
         "tags": [
           "Admin Store"
         ],
-        "summary": "Get All Store Items",
-        "description": "Fetch paginated store items with optional search",
+        "summary": "Get all store items (admin)",
+        "description": "Fetch paginated Store catalog (AVATAR and GUARD). Super Admin filters: omit itemType for all, or AVATAR | GUARD.",
         "security": [
           {
             "bearerAuth": []
@@ -11713,7 +11736,19 @@
             "schema": {
               "type": "string"
             },
-            "description": "Search by avatar name"
+            "description": "Search by item name"
+          },
+          {
+            "in": "query",
+            "name": "itemType",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "AVATAR",
+                "GUARD"
+              ]
+            },
+            "description": "Filter by catalog type (All / Avatars / Guards in admin UI)"
           },
           {
             "in": "query",
@@ -11736,7 +11771,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Store items fetched successfully"
+            "description": "Store items fetched successfully (includes itemType, isStoreActive, guardsPerPurchase for GUARD)"
           },
           "500": {
             "description": "Server error"
@@ -11749,8 +11784,8 @@
         "tags": [
           "Admin Store"
         ],
-        "summary": "Update Store Item",
-        "description": "Update an existing avatar",
+        "summary": "Update store item",
+        "description": "Update an AVATAR or GUARD Store row. itemType AVATAR→GUARD is rejected (409) if users own or equip the SKU as an avatar.",
         "security": [
           {
             "bearerAuth": []
@@ -11762,9 +11797,10 @@
             "name": "id",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
-            "description": "Avatar ID"
+            "description": "Store item ID"
           }
         ],
         "requestBody": {
@@ -11777,6 +11813,14 @@
                   "name": {
                     "type": "string"
                   },
+                  "itemType": {
+                    "type": "string",
+                    "enum": [
+                      "AVATAR",
+                      "GUARD"
+                    ],
+                    "description": "Reclassify only when safe (no UserOwnedAvatar / equipped selectedAvatarId)"
+                  },
                   "frontUrl": {
                     "type": "string"
                   },
@@ -11784,7 +11828,8 @@
                     "type": "string"
                   },
                   "price": {
-                    "type": "number"
+                    "type": "integer",
+                    "description": "RAIDR Coin price"
                   },
                   "isFeatured": {
                     "type": "boolean"
@@ -11792,11 +11837,22 @@
                   "isNew": {
                     "type": "boolean"
                   },
+                  "isStoreActive": {
+                    "type": "boolean",
+                    "description": "Toggle visibility in GET /store/all-items"
+                  },
+                  "guardsPerPurchase": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "GUARD items"
+                  },
                   "spCaptureTimeSec": {
-                    "type": "number"
+                    "type": "integer",
+                    "description": "AVATAR items"
                   },
                   "spShieldDurationMin": {
-                    "type": "number"
+                    "type": "integer",
+                    "description": "AVATAR items"
                   }
                 }
               }
@@ -11805,13 +11861,16 @@
         },
         "responses": {
           "200": {
-            "description": "Avatar updated successfully"
+            "description": "Store item updated successfully"
           },
           "400": {
             "description": "Validation error"
           },
           "404": {
-            "description": "Avatar not found"
+            "description": "Store item not found"
+          },
+          "409": {
+            "description": "Cannot reclassify to GUARD while users own or equip this item as an avatar"
           },
           "500": {
             "description": "Server error"
@@ -11824,8 +11883,8 @@
         "tags": [
           "Admin Store"
         ],
-        "summary": "Delete Store Item",
-        "description": "Delete an existing avatar",
+        "summary": "Delete store item",
+        "description": "Delete an AVATAR or GUARD Store row (cascades UserOwnedAvatar for that storeId).",
         "security": [
           {
             "bearerAuth": []
@@ -11837,17 +11896,18 @@
             "name": "id",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
-            "description": "Avatar ID"
+            "description": "Store item ID"
           }
         ],
         "responses": {
           "200": {
-            "description": "Avatar deleted successfully"
+            "description": "Store item deleted successfully"
           },
           "404": {
-            "description": "Avatar not found"
+            "description": "Store item not found"
           },
           "500": {
             "description": "Server error"
