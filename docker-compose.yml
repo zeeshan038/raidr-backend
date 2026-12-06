@@ -1,6 +1,8 @@
 # Production — use ONLY in ~/raidr-backend-prod (backend.raidr-app.com :5001)
 # Do NOT add docker-compose.dev.yml here.
-# Project name must match existing server volumes/containers (do not change to raidr-prod).
+# Prod API database name: raidr_prod (bootstrap: scripts/bootstrap-raidr-prod-from-migrations.sh).
+# Legacy volume with old raidr_db data: docs/RESTORE_PROD_DB_VOLUME.md
+# Do NOT run: docker compose down -v
 name: raidr-backend-prod
 
 services:
@@ -59,4 +61,6 @@ services:
 
 volumes:
   postgres_data:
+    external: true
+    name: raidr-backend_postgres_data
   redis_data:

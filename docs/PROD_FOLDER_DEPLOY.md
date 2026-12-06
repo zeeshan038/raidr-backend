@@ -72,32 +72,25 @@ Dev overlay is only for **`~/raidr-backend`**.
 
 ## `.env` database (must match what exists in Postgres)
 
-**`DATABASE_URL` for the API is set in `docker-compose.yml`** (`raidr_prod`). Keep `.env` aligned for local/scripts; recreate API after any change.
+**`DATABASE_URL` for prod is set in `docker-compose.yml`** → **`raidr_prod`** (`@postgres:5432` inside Docker).
 
-Use a **different database name per folder**:
+| Folder | `DATABASE_URL` (inside Docker) |
+|--------|-------------------------------|
+| `~/raidr-backend-prod` | `...@postgres:5432/raidr_prod` |
+| `~/raidr-backend` (dev) | `...@postgres:5432/raidr_db` (dev overlay) |
 
-| Folder | `DATABASE_URL` (Docker) |
-|--------|-------------------------|
-| `~/raidr-backend-prod` | `postgresql://raidr_user:raidr_password@postgres:5432/raidr_prod?schema=public` |
-| `~/raidr-backend` (dev compose) | `postgresql://raidr_user:raidr_password@postgres:5432/raidr_db?schema=public` |
-
-Do **not** copy prod `.env` into dev. Do **not** use `@188.245.72.1:5432` inside Docker unless you intentionally mean host prod Postgres.
-
-**Create the database if missing:**
+**Fresh / empty `raidr_prod` — apply schema from migrations (not user data):**
 
 ```bash
-docker exec raidr_postgres psql -U raidr_user -d postgres -c "CREATE DATABASE raidr_prod OWNER raidr_user;"
+cd ~/raidr-backend-prod
+git pull origin main   # includes scripts/bootstrap-raidr-prod-from-migrations.sh
+chmod +x scripts/bootstrap-raidr-prod-from-migrations.sh
+./scripts/bootstrap-raidr-prod-from-migrations.sh
 ```
 
-Then apply User column fixes on **`raidr_prod`**, not only `raidr_db`:
+`prisma/migrations` create **tables and config rows** (e.g. `SinglePlayerGameConfig`). They do **not** contain historical **User** / **Store** rows. For that, restore `/root/raidr-backend_postgres_data_*.tar.gz` per [RESTORE_PROD_DB_VOLUME.md](./RESTORE_PROD_DB_VOLUME.md), or run `node scripts/seedAvatars.js` for catalog only.
 
-```bash
-docker exec raidr_postgres psql -U raidr_user -d raidr_prod -c \
-'ALTER TABLE "User" ADD COLUMN IF NOT EXISTS "coinBoostMultiplier" DOUBLE PRECISION DEFAULT 1.0;
- ALTER TABLE "User" ADD COLUMN IF NOT EXISTS "coinBoostExpiresAt" TIMESTAMP(3);
- ALTER TABLE "User" ADD COLUMN IF NOT EXISTS "spGuardInventory" INTEGER NOT NULL DEFAULT 0;
- ALTER TABLE "User" ADD COLUMN IF NOT EXISTS "preferencesCompleted" BOOLEAN NOT NULL DEFAULT false;'
-```
+Do **not** use `@188.245.72.1:5432` inside the prod API container.
 
 After changing `.env` or compose, recreate API:
 

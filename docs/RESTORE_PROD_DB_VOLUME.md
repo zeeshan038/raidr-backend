@@ -48,3 +48,35 @@ chmod +x scripts/prod-point-api-at-restored-db.sh
    ```
 
 Backup tarball (already done): `/root/raidr-backend_postgres_data_*.tar.gz`
+
+## Restore from Nov 2025 tarball (if volume has only ~6 users)
+
+**Stop API + Postgres first.** Never `docker compose down -v`.
+
+```bash
+cd ~/raidr-backend-prod
+docker compose stop api postgres
+
+# Which volume is Postgres using now?
+docker inspect raidr_postgres --format '{{range .Mounts}}{{.Name}} -> {{.Destination}}{{"\n"}}{{end}}'
+
+# Ensure legacy volume exists
+docker volume inspect raidr-backend_postgres_data >/dev/null 2>&1 || docker volume create raidr-backend_postgres_data
+
+# Restore backup into that volume (adjust tarball filename)
+docker run --rm \
+  -v raidr-backend_postgres_data:/var/lib/postgresql/data \
+  -v /root:/root:ro \
+  alpine sh -c 'cd /var/lib/postgresql/data && tar xzf /root/raidr-backend_postgres_data_2026-11-02_2052.tar.gz'
+
+cp docker-compose.prod-restored-db.yml docker-compose.yml   # or git pull + use root docker-compose.yml
+grep DATABASE_URL docker-compose.yml   # must be raidr_db @ postgres
+
+docker compose up -d postgres
+sleep 5
+docker exec raidr_postgres psql -U raidr_user -d raidr_db -c 'SELECT COUNT(*) AS users FROM "User";'
+docker compose up -d --force-recreate api
+docker exec raidr_api printenv DATABASE_URL
+```
+
+Expect **user count much higher than 6** (historically 133+ on this volume). If counts are still low, the tarball layout may nest one directory — list archive with `tar tzf ... | head` before extracting.
